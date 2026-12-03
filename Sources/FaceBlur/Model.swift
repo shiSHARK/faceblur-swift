@@ -103,7 +103,9 @@ public struct DetectorProfile: Sendable, Hashable {
     public let format: DetectionFormat, inputWidth: Int, inputHeight: Int, scoreThreshold: Float
     /// 64 hexadecimal digits, stored in lower case.
     public let expectedSHA256: String
-    /// Defaults 1.6 / 1.8 (also the minimum); only larger, up to 3.0.
+    /// Defaults 1.6 / 1.8; range 1.2 ... 3.0. Detected faces get the larger of this and the masking's `expandX` /
+    /// `expandY`, so masks smaller than the default need both lowered; below the default a mask can leave parts of a
+    /// face visible.
     public let minMaskExpandX: Float, minMaskExpandY: Float
 
     /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)``: input sides 128 ... 1280 (multiples of 32 for
@@ -118,9 +120,9 @@ public struct DetectorProfile: Sendable, Hashable {
             throw .invalidConfiguration(parameter: "inputHeight")
         }
         guard scoreThreshold > 0 && scoreThreshold < 1 else { throw .invalidConfiguration(parameter: "scoreThreshold") }
-        try Check.range("minMaskExpandX", minMaskExpandX, MaskingConfiguration.defaultExpandX,
+        try Check.range("minMaskExpandX", minMaskExpandX, MaskingConfiguration.minExpand,
                         MaskingConfiguration.maxExpand)
-        try Check.range("minMaskExpandY", minMaskExpandY, MaskingConfiguration.defaultExpandY,
+        try Check.range("minMaskExpandY", minMaskExpandY, MaskingConfiguration.minExpand,
                         MaskingConfiguration.maxExpand)
         let sha = expectedSHA256.lowercased()
         guard sha.utf8.count == 64, sha.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {

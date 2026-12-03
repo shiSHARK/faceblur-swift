@@ -51,7 +51,8 @@ final class ErrorMappingTests: XCTestCase {
         }, .invalidConfiguration(parameter: "expandX"))
     }
 
-    /// The library's own expansion defaults and floors (1.6 / 1.8) equal the facade's, bound by bound.
+    /// The library's own expansion defaults (1.6 / 1.8) and floors (1.2, both shapes) equal the facade's, bound by
+    /// bound.
     func testLibraryMaskExpansionDefaultsAndFloorsMatchTheFacade() throws {
         let library = try FaceBlurCore.MaskingConfig.Builder().build()
         XCTAssertEqual(library.expandX, MaskingConfiguration.default.expandX)
@@ -64,15 +65,22 @@ final class ErrorMappingTests: XCTestCase {
             .build()
         XCTAssertEqual(libraryProfile.minMaskExpandX, 1.6)
         XCTAssertEqual(libraryProfile.minMaskExpandY, 1.8)
-        let rows: [(Float, Float, String?)] = [
-            (1.6, 1.8, nil), (1.59, 1.8, "X"), (Float(1.6).nextDown, 1.8, "X"), (1.35, 1.55, "X"),
-            (1.6, Float(1.8).nextDown, "Y"),
+        let maskingRows: [(FaceBlurCore.MaskShape, Float, Float, String?)] = [
+            (.ellipse, 1.6, 1.8, nil), (.ellipse, 1.2, 1.2, nil), (.ellipse, Float(1.2).nextDown, 1.8, "X"),
+            (.ellipse, 1.6, 1.1999, "Y"), (.rectangle, 1.2, 1.2, nil), (.rectangle, Float(1.2).nextDown, 1.8, "X"),
+            (.rectangle, 1.6, 1.1999, "Y"),
         ]
-        for (x, y, axis) in rows {
+        for (shape, x, y, axis) in maskingRows {
             XCTAssertEqual(mapped {
-                try FaceBlurCore.MaskingConfig(style: .gradientOval, shape: .ellipse, expandX: x, expandY: y,
+                try FaceBlurCore.MaskingConfig(style: .gradientOval, shape: shape, expandX: x, expandY: y,
                                                feather: 0.1, color: Int32(bitPattern: 0xFF7F_7F7F))
             }, axis.map { FaceMaskError.invalidConfiguration(parameter: "expand" + $0) }, "masking \(x) \(y)")
+        }
+        let rows: [(Float, Float, String?)] = [
+            (1.6, 1.8, nil), (1.2, 1.2, nil), (1.1999, 1.8, "X"), (Float(1.2).nextDown, 1.8, "X"),
+            (1.6, Float(1.2).nextDown, "Y"),
+        ]
+        for (x, y, axis) in rows {
             XCTAssertEqual(mapped {
                 try FaceBlurCore.DetectorProfile(format: FaceBlurCore.DetectionFormat.YuNetLayout(), inputWidth: 640,
                                                  inputHeight: 640, scoreThreshold: 0.5,

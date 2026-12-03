@@ -23,25 +23,33 @@ final class ConfigurationTests: XCTestCase {
         }
     }
 
+    /// The expansion range (0.1.3): 1.2 ... 3.0 for both shapes.
     func testMaskingBoundsMatchTheLibrary() {
-        let rows: [(Float, Float, Float, String?)] = [
-            (1.6, 1.8, 0.10, nil), (3.0, 3.0, 0.5, nil), (1.6, 1.8, 0, nil),
-            (1.59, 1.8, 0.10, "expandX"), (Float(1.6).nextDown, 1.8, 0.10, "expandX"), (1.35, 1.55, 0.10, "expandX"),
-            (3.01, 1.8, 0.10, "expandX"), (.nan, 1.8, 0.10, "expandX"),
-            (1.6, Float(1.8).nextDown, 0.10, "expandY"), (1.6, 3.01, 0.10, "expandY"),
-            (1.6, 1.8, -0.01, "feather"), (1.6, 1.8, 0.51, "feather"),
-        ]
-        for (x, y, f, parameter) in rows {
+        var rows: [(MaskShape, Float, Float, Float, String?)] = []
+        for shape in MaskShape.allCases {
+            rows += [
+                (shape, 1.6, 1.8, 0.10, nil), (shape, 3.0, 3.0, 0.5, nil), (shape, 1.6, 1.8, 0, nil),
+                (shape, 1.2, 1.2, 0.10, nil), (shape, 1.2, 3.0, 0.10, nil),
+                (shape, 1.1999, 1.8, 0.10, "expandX"), (shape, Float(1.2).nextDown, 1.8, 0.10, "expandX"),
+                (shape, 1.6, Float(1.2).nextDown, 0.10, "expandY"), (shape, 1.6, 1.1999, 0.10, "expandY"),
+                (shape, 3.01, 1.8, 0.10, "expandX"), (shape, .nan, 1.8, 0.10, "expandX"),
+                (shape, 1.6, 3.01, 0.10, "expandY"), (shape, 1.6, .nan, 0.10, "expandY"),
+                (shape, 1.6, 1.8, -0.01, "feather"), (shape, 1.2, 1.2, 0.51, "feather"),
+            ]
+        }
+        for (shape, x, y, f, parameter) in rows {
             let expected = parameter.map { FaceMaskError.invalidConfiguration(parameter: $0) }
-            XCTAssertEqual(swiftError { _ = try MaskingConfiguration(expandX: x, expandY: y, feather: f) }, expected)
-            let unchecked = MaskingConfiguration(unchecked: .solid, .rectangle, x, y, f, .neutralGray)
-            XCTAssertEqual(swiftError { _ = try unchecked.kotlin() }, expected, "library, \(x) \(y) \(f)")
+            XCTAssertEqual(swiftError {
+                _ = try MaskingConfiguration(shape: shape, expandX: x, expandY: y, feather: f)
+            }, expected, "facade, \(shape) \(x) \(y) \(f)")
+            let unchecked = MaskingConfiguration(unchecked: .solid, shape, x, y, f, .neutralGray)
+            XCTAssertEqual(swiftError { _ = try unchecked.kotlin() }, expected, "library, \(shape) \(x) \(y) \(f)")
         }
     }
 
-    /// The mask expansion: default 1.6 / 1.8, which is also the smallest accepted value, for the masking and for the
-    /// profile's raise-only floor. Each value passes the facade's check and then the library's (`kotlin()` in the
-    /// initialisers); the library side alone is in ErrorMappingTests.
+    /// The mask expansion: default 1.6 / 1.8 for the masking and for the profile minimum; since 0.1.3 the profile
+    /// minimum accepts 1.2 ... 3.0 for both shapes. Each value passes the facade's check and then the library's
+    /// (`kotlin()` in the initialisers); the library side alone is in ErrorMappingTests.
     func testMaskExpansionDefaultsAndFloors() throws {
         XCTAssertEqual(MaskingConfiguration.default.expandX, 1.6)
         XCTAssertEqual(MaskingConfiguration.default.expandY, 1.8)
@@ -54,10 +62,10 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertEqual(profile.minMaskExpandY, MaskingConfiguration.default.expandY)
 
         let rows: [(Float, Float, String?)] = [
-            (1.6, 1.8, nil), (3.0, 3.0, nil),
-            (1.59, 1.8, "minMaskExpandX"), (Float(1.6).nextDown, 1.8, "minMaskExpandX"),
-            (1.35, 1.55, "minMaskExpandX"), (3.01, 1.8, "minMaskExpandX"),
-            (1.6, Float(1.8).nextDown, "minMaskExpandY"), (1.6, 3.01, "minMaskExpandY"),
+            (1.6, 1.8, nil), (3.0, 3.0, nil), (1.2, 1.2, nil), (1.539, 1.35, nil),
+            (1.1999, 1.8, "minMaskExpandX"), (Float(1.2).nextDown, 1.8, "minMaskExpandX"),
+            (.nan, 1.8, "minMaskExpandX"), (3.01, 1.8, "minMaskExpandX"),
+            (1.6, Float(1.2).nextDown, "minMaskExpandY"), (1.6, .nan, "minMaskExpandY"), (1.6, 3.01, "minMaskExpandY"),
         ]
         for (x, y, parameter) in rows {
             let expected = parameter.map { FaceMaskError.invalidConfiguration(parameter: $0) }

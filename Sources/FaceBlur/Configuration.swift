@@ -30,20 +30,27 @@ public struct MaskColor: Sendable, Hashable {
     }
 }
 
-/// How masks are drawn. Expansion factors can only be larger than the defaults; the feather grows outward only.
+/// How masks are drawn. Masks are 1.6 times the box width and 1.8 times its height by default (up to 3.0); they can be
+/// made smaller than the default down to 1.2 × 1.2. Below the default 1.6 × 1.8 a mask can leave forehead, chin, ears
+/// or hair visible. At 1.2 × 1.2 an `.ellipse` leaves the corners of the detected face box uncovered; a `.rectangle`
+/// covers the whole box. Lower the expansion only after checking your photos with faceblur-eval; detected faces get the
+/// larger of this and the profile's `minMaskExpandX`/`minMaskExpandY`, so those must be lowered as well. The feather
+/// grows outward only.
 public struct MaskingConfiguration: Sendable, Hashable {
     public static let `default` = MaskingConfiguration(
         unchecked: .gradientOval, .ellipse, defaultExpandX, defaultExpandY, 0.10, .neutralGray)
     static let defaultExpandX: Float = 1.6
     static let defaultExpandY: Float = 1.8
+    /// The smallest expansion (0.1.3), both shapes and the profile minimum.
+    static let minExpand: Float = 1.2
     static let maxExpand: Float = 3.0
     static let maxFeather: Float = 0.5
 
     public let style: MaskStyle
     public let shape: MaskShape
-    /// Default 1.6; range 1.6 ... 3.0 (only larger).
+    /// Default 1.6; range 1.2 ... 3.0.
     public let expandX: Float
-    /// Default 1.8; range 1.8 ... 3.0 (only larger).
+    /// Default 1.8; range 1.2 ... 3.0.
     public let expandY: Float
     /// Default 0.10; range 0 ... 0.5 (outward only).
     public let feather: Float
@@ -53,8 +60,8 @@ public struct MaskingConfiguration: Sendable, Hashable {
     public init(style: MaskStyle = .gradientOval, shape: MaskShape = .ellipse,
                 expandX: Float = 1.6, expandY: Float = 1.8, feather: Float = 0.10,
                 color: MaskColor = .neutralGray) throws(FaceMaskError) {
-        try Check.range("expandX", expandX, Self.defaultExpandX, Self.maxExpand)
-        try Check.range("expandY", expandY, Self.defaultExpandY, Self.maxExpand)
+        try Check.range("expandX", expandX, Self.minExpand, Self.maxExpand)
+        try Check.range("expandY", expandY, Self.minExpand, Self.maxExpand)
         try Check.range("feather", feather, 0, Self.maxFeather)
         self.init(unchecked: style, shape, expandX, expandY, feather, color)
         _ = try kotlin()

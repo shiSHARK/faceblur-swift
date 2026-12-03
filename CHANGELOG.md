@@ -19,6 +19,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `MaskResult` and `FileResult`, and the warning `TILES_SKIPPED_LARGE_FACE`. Show it to the user. With the option off,
   the results are the same as in 0.1.2.
 
+### Changed
+
+- Masks can be made smaller than the default 1.6 × 1.8. `MaskingConfiguration` `expandX`/`expandY` and `DetectorProfile`
+  `minMaskExpandX`/`minMaskExpandY` accept 1.2 to 3.0 for both shapes; the defaults are unchanged, and detected faces
+  still get the larger of the profile minimum and the masking value, so a smaller mask needs both lowered. Below the
+  default a mask can leave forehead, chin, ears or hair visible. At 1.2 × 1.2 an `.ellipse` leaves the corners of the
+  detected face box uncovered; a `.rectangle` covers the whole box. Lower the expansion only after checking your photos
+  with faceblur-eval. Every configuration that was valid before gives the same masks as before.
+
 ## [0.1.2] - 2026-11-24
 
 Patch release; the public API is unchanged. It has the same version number as the Maven artifact
