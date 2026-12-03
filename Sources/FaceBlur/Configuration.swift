@@ -85,28 +85,84 @@ public struct MaskingConfiguration: Sendable, Hashable {
     }
 }
 
+/// Opt-in, **weakens protection**: skip the tile passes of a photo when its whole-photo pass finds one large face
+/// (``FaceMaskerConfiguration/largeFaceTileSkip``; off by default).
+///
+/// When one box of the whole-photo pass has a score of at least `minScore` and, clipped to the image, covers at least
+/// `minFaceArea` of the image area, no tile pass runs: the call is faster for close portraits, and `timings.passes` is
+/// 1.
+///
+/// What is lost: when it triggers, only the whole-photo pass runs, so smaller faces (for example people in the
+/// background) that only the tile passes would find stay unmasked. At a 3,500 px working size and a 640 px model input
+/// the whole-photo pass needs faces of about 57 px or more (an estimate from the tile geometry: about 10.5 px in the
+/// model input x 3,500 / 640). A false large face with a high score also turns the tile passes off. Every result says
+/// when the tile passes were skipped (`tilePassesSkipped` on ``Detection``, ``MaskResult`` and ``FileResult``, and the
+/// warning `TILES_SKIPPED_LARGE_FACE`): show it to the user.
+///
+/// The trigger uses the box's own score; it does not move with the profile's `scoreThreshold`, so a lower threshold
+/// still never removes or shrinks a mask. A photo that fits the model input is not affected.
+public struct LargeFaceTileSkip: Sendable, Hashable {
+    static let minimumFaceArea: Float = 0.25
+
+    /// The smallest score of the large face: above 0, below 1, and at least the profile's `scoreThreshold` (checked
+    /// when the ``FaceMasker`` is created). Required: there is no default.
+    public let minScore: Float
+    /// The smallest area of the large face's box, clipped to the image, as a fraction of the image area: 0.25 ... 1.0
+    /// (default 0.30).
+    public let minFaceArea: Float
+
+    /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)`` (`minScore`, `minFaceArea`) for a value outside its
+    ///   range. Creating a ``FaceMasker`` throws `invalidConfiguration(parameter: "minScore")` when `minScore` is below
+    ///   the profile's `scoreThreshold`.
+    public init(minScore: Float, minFaceArea: Float = 0.30) throws(FaceMaskError) {
+        guard minScore > 0 && minScore < 1 else { throw .invalidConfiguration(parameter: "minScore") }
+        try Check.range("minFaceArea", minFaceArea, Self.minimumFaceArea, 1)
+        self.init(unchecked: minScore, minFaceArea)
+        _ = try kotlin()
+    }
+
+    init(unchecked minScore: Float, _ minFaceArea: Float) {
+        self.minScore = minScore
+        self.minFaceArea = minFaceArea
+    }
+
+    func kotlin() throws(FaceMaskError) -> FaceBlurCore.LargeFaceTileSkip {
+        try kotlinCall { try FaceBlurCore.LargeFaceTileSkip(minScore: minScore, minFaceArea: minFaceArea) }
+    }
+}
+
 /// Configuration of a ``FaceMasker``.
 public struct FaceMaskerConfiguration: Sendable, Hashable {
     public static let `default` = FaceMaskerConfiguration(unchecked: .default, 0)
     public let masking: MaskingConfiguration
     /// Threads of the ONNX Runtime; default 0 (automatic), range 0 ... 4.
     public let onnxThreads: Int
+    /// Opt-in, **weakens protection**: skip the tile passes when the whole-photo pass finds one large face (see
+    /// ``LargeFaceTileSkip`` for what is lost); `nil` (off) by default. When it triggers, faces that only the tile
+    /// passes would find, such as people in the background, stay unmasked; every result reports it, so show it to the
+    /// user.
+    public let largeFaceTileSkip: LargeFaceTileSkip?
 
     /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)`` for a value outside its range.
-    public init(masking: MaskingConfiguration = .default, onnxThreads: Int = 0) throws(FaceMaskError) {
+    public init(masking: MaskingConfiguration = .default, onnxThreads: Int = 0,
+                largeFaceTileSkip: LargeFaceTileSkip? = nil) throws(FaceMaskError) {
         guard (0...4).contains(onnxThreads) else { throw .invalidConfiguration(parameter: "onnxThreads") }
-        self.init(unchecked: masking, onnxThreads)
+        self.init(unchecked: masking, onnxThreads, largeFaceTileSkip)
         _ = try kotlin()
     }
 
-    init(unchecked masking: MaskingConfiguration, _ onnxThreads: Int) {
+    init(unchecked masking: MaskingConfiguration, _ onnxThreads: Int, _ largeFaceTileSkip: LargeFaceTileSkip? = nil) {
         self.masking = masking
         self.onnxThreads = onnxThreads
+        self.largeFaceTileSkip = largeFaceTileSkip
     }
 
     func kotlin() throws(FaceMaskError) -> FaceMaskerConfig {
         let m = try masking.kotlin()
-        return try kotlinCall { try FaceMaskerConfig(masking: m, onnxThreads: Int32(clamping: onnxThreads)) }
+        let skip = try largeFaceTileSkip?.kotlin()
+        return try kotlinCall {
+            try FaceMaskerConfig(masking: m, onnxThreads: Int32(clamping: onnxThreads), largeFaceTileSkip: skip)
+        }
     }
 }
 

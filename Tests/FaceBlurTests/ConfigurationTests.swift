@@ -77,6 +77,26 @@ final class ConfigurationTests: XCTestCase {
         }
     }
 
+    /// The opt-in tile skip (0.1.3): `minScore` above 0 and below 1, `minFaceArea` 0.25 ... 1.0 (default 0.30), in the
+    /// facade and in the library, bound by bound.
+    func testLargeFaceTileSkipBoundsMatchTheLibrary() {
+        let rows: [(Float, Float, String?)] = [
+            (0.5, 0.30, nil), (Float(1).nextDown, 1.0, nil), (Float(0).nextUp, 0.25, nil),
+            (0, 0.30, "minScore"), (1, 0.30, "minScore"), (-0.1, 0.30, "minScore"), (.nan, 0.30, "minScore"),
+            (.infinity, 0.30, "minScore"),
+            (0.5, Float(0.25).nextDown, "minFaceArea"), (0.5, 0.2, "minFaceArea"), (0.5, 1.0001, "minFaceArea"),
+            (0.5, .nan, "minFaceArea"),
+        ]
+        for (score, area, parameter) in rows {
+            let expected = parameter.map { FaceMaskError.invalidConfiguration(parameter: $0) }
+            XCTAssertEqual(swiftError { _ = try LargeFaceTileSkip(minScore: score, minFaceArea: area) }, expected,
+                           "\(score) \(area)")
+            let unchecked = LargeFaceTileSkip(unchecked: score, area)
+            XCTAssertEqual(swiftError { _ = try unchecked.kotlin() }, expected, "library, \(score) \(area)")
+        }
+        XCTAssertEqual(try LargeFaceTileSkip(minScore: 0.7).minFaceArea, 0.30)
+    }
+
     func testFileOptionsBoundsMatchTheLibrary() {
         let rows: [(Int, Int, Int, Int, String?)] = [
             (3_500, 0, 25_000_000, 90, nil), (0, 64, 13_000_000, 1, nil), (9_000, 0, 100_000_000, 100, nil),

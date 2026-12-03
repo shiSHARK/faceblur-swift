@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project follows
 [Semantic Versioning](https://semver.org/); the API is not stable before 1.0, and breaking changes are listed here.
 
+## [Unreleased]
+
+### Added
+
+- Opt-in `LargeFaceTileSkip(minScore:minFaceArea:)` (`minFaceArea` default 0.30) in
+  `FaceMaskerConfiguration(largeFaceTileSkip:)`, `nil` (off) by default; it weakens protection. When the whole-photo
+  pass finds a face with a score of at least `minScore` whose box covers at least `minFaceArea` of the image, the tile
+  passes are skipped, so smaller faces that only the tile passes would find (for example people in the background)
+  stay unmasked. `minScore` must be at least the profile's `scoreThreshold` (`invalidConfiguration(parameter:
+  "minScore")` when the masker is created). Every result reports a skip: `tilePassesSkipped` on `Detection`,
+  `MaskResult` and `FileResult`, and the warning `TILES_SKIPPED_LARGE_FACE`. Show it to the user. With the option off,
+  the results are the same as in 0.1.2.
+
 ## [0.1.2] - 2026-11-24
 
 Patch release; the public API is unchanged. It has the same version number as the Maven artifact

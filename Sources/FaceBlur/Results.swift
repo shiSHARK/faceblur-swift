@@ -183,6 +183,11 @@ public struct Timings: Sendable, Hashable {
 public struct Detection: Sendable, Hashable {
     public let faces: [FaceBox], width: Int, height: Int, outputWidth: Int, outputHeight: Int
     public let hasGainMap: Bool, masking: MaskingConfiguration, timings: Timings, warnings: [String]
+    /// True when this call skipped the tile passes because the whole-photo pass found a large face (the opt-in
+    /// ``FaceMaskerConfiguration/largeFaceTileSkip``): `timings.passes` is 1 and `warnings` holds
+    /// `TILES_SKIPPED_LARGE_FACE`. Smaller faces (for example people in the background) may be unmasked: show it to the
+    /// user. False when the option is off, when the image needed no tiles and when it did not trigger.
+    public let tilePassesSkipped: Bool
     let ref: KotlinRef<FaceBlurCore.Detection>
 
     init(_ k: FaceBlurCore.Detection) {
@@ -195,6 +200,7 @@ public struct Detection: Sendable, Hashable {
         masking = MaskingConfiguration(k.masking)
         timings = Timings(k.timings)
         warnings = k.warnings
+        tilePassesSkipped = k.tilePassesSkipped
         ref = KotlinRef(k)
     }
 
@@ -214,6 +220,9 @@ public struct Detection: Sendable, Hashable {
 public struct MaskResult: Sendable, Hashable {
     public let faces: [FaceBox], masks: [Mask], width: Int, height: Int, gainMapRemoved: Bool
     public let timings: Timings, warnings: [String]
+    /// True when this call's detection skipped the tile passes because of a large face (see
+    /// ``Detection/tilePassesSkipped``); always false when a given plan was applied.
+    public let tilePassesSkipped: Bool
 
     init(_ k: FaceBlurCore.MaskResult) {
         faces = k.faces.map(FaceBox.init)
@@ -223,6 +232,7 @@ public struct MaskResult: Sendable, Hashable {
         gainMapRemoved = k.gainMapRemoved
         timings = Timings(k.timings)
         warnings = k.warnings
+        tilePassesSkipped = k.tilePassesSkipped
     }
 }
 
@@ -231,6 +241,9 @@ public struct FileResult: Sendable, Hashable {
     public let faces: [FaceBox], masks: [Mask], width: Int, height: Int
     public let sourceWidth: Int, sourceHeight: Int, outputWidth: Int, outputHeight: Int, outputBytes: Int64
     public let gainMapRemoved: Bool, timings: Timings, warnings: [String]
+    /// True when this call's detection skipped the tile passes because of a large face (see
+    /// ``Detection/tilePassesSkipped``); always false when a given plan was applied and for ``PlanMasker``.
+    public let tilePassesSkipped: Bool
 
     init(_ k: FaceBlurCore.FileResult) {
         faces = k.faces.map(FaceBox.init)
@@ -245,6 +258,7 @@ public struct FileResult: Sendable, Hashable {
         gainMapRemoved = k.gainMapRemoved
         timings = Timings(k.timings)
         warnings = k.warnings
+        tilePassesSkipped = k.tilePassesSkipped
     }
 }
 
