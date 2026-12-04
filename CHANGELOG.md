@@ -18,6 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "minScore")` when the masker is created). Every result reports a skip: `tilePassesSkipped` on `Detection`,
   `MaskResult` and `FileResult`, and the warning `TILES_SKIPPED_LARGE_FACE`. Show it to the user. With the option off,
   the results are the same as in 0.1.2.
+- Optional score thresholds by face size: `DetectorProfile(..., sizeRules: [ScoreSizeRule])` (default `[]`), up to
+  4 `ScoreSizeRule(maxFaceSide:scoreThreshold:)`, lets boxes up to a given size (the shorter box side in model-input
+  pixels of the detector pass) use a lower threshold than `scoreThreshold`; rules never raise a threshold. Without
+  rules the results are exactly those of 0.1.2. A profile with rules masks every pixel the same profile without rules
+  masks, and lowering the lowest threshold never removes or shrinks a mask; changing a higher threshold while a rule
+  keeps a lower one can move masks (see the score-threshold guide of the faceblur repository). Invalid rules throw
+  `invalidConfiguration(parameter: "sizeRules")`. Needs the `FaceBlurCore` framework of the same version.
 
 ### Changed
 

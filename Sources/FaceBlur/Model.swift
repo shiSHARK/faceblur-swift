@@ -98,6 +98,21 @@ public enum DetectionFormat: Sendable, Hashable {
     case genericDetections(GenericDetections)
 }
 
+/// One band of ``DetectorProfile/sizeRules``: a box whose shorter side, in pixels of the model input of the detector
+/// pass that found it, is at most `maxFaceSide` is kept at `scoreThreshold` instead of the profile's threshold. The
+/// values are checked by ``DetectorProfile``.
+public struct ScoreSizeRule: Sendable, Hashable {
+    /// The largest shorter box side, in model-input pixels of the pass, that this rule applies to (inclusive).
+    public let maxFaceSide: Int
+    /// The score threshold of the boxes this rule applies to; never above the profile's `scoreThreshold`.
+    public let scoreThreshold: Float
+
+    public init(maxFaceSide: Int, scoreThreshold: Float) {
+        self.maxFaceSide = maxFaceSide
+        self.scoreThreshold = scoreThreshold
+    }
+}
+
 /// The profile of the model: its format, input size, score threshold and expected SHA-256.
 public struct DetectorProfile: Sendable, Hashable {
     public let format: DetectionFormat, inputWidth: Int, inputHeight: Int, scoreThreshold: Float
@@ -107,11 +122,22 @@ public struct DetectorProfile: Sendable, Hashable {
     /// `expandY`, so masks smaller than the default need both lowered; below the default a mask can leave parts of a
     /// face visible.
     public let minMaskExpandX: Float, minMaskExpandY: Float
+    /// Optional score thresholds by face size; empty by default. Lets smaller faces use a lower threshold than
+    /// `scoreThreshold`; never higher. Adding rules never removes or shrinks a mask compared with the profile without
+    /// them, and lowering the lowest threshold never removes or shrinks a mask; lowering a higher threshold while a
+    /// rule keeps a lower one can move masks. Lower thresholds find more small faces and more false masks; choose them
+    /// with faceblur-eval. The size is the box's shorter side in model-input pixels of the pass that found it; the
+    /// first rule whose `maxFaceSide` is at least that size applies, otherwise `scoreThreshold`. A face kept by a rule
+    /// reports the model's own score, below `scoreThreshold`.
+    public let sizeRules: [ScoreSizeRule]
 
     /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)``: input sides 128 ... 1280 (multiples of 32 for
-    ///   `.yuNetLayout`), a threshold above 0 and below 1, 64 hexadecimal digits, expansion minima in range.
+    ///   `.yuNetLayout`), a threshold above 0 and below 1, 64 hexadecimal digits, expansion minima in range; for
+    ///   `sizeRules` (parameter `"sizeRules"`): at most 4 rules, `maxFaceSide` 4 ... the smaller input side and
+    ///   strictly increasing, each rule threshold finite, above 0, at most `scoreThreshold` and not decreasing.
     public init(format: DetectionFormat, inputWidth: Int, inputHeight: Int, scoreThreshold: Float,
-                expectedSHA256: String, minMaskExpandX: Float = 1.6, minMaskExpandY: Float = 1.8) throws(FaceMaskError) {
+                expectedSHA256: String, minMaskExpandX: Float = 1.6, minMaskExpandY: Float = 1.8,
+                sizeRules: [ScoreSizeRule] = []) throws(FaceMaskError) {
         let yuNet = format == .yuNetLayout
         guard (128...1280).contains(inputWidth), !yuNet || inputWidth % 32 == 0 else {
             throw .invalidConfiguration(parameter: "inputWidth")
@@ -128,6 +154,7 @@ public struct DetectorProfile: Sendable, Hashable {
         guard sha.utf8.count == 64, sha.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
             throw .invalidConfiguration(parameter: "expectedSha256")
         }
+        try Self.checkSizeRules(sizeRules, maxSide: min(inputWidth, inputHeight), scoreThreshold: scoreThreshold)
         self.format = format
         self.inputWidth = inputWidth
         self.inputHeight = inputHeight
@@ -135,7 +162,19 @@ public struct DetectorProfile: Sendable, Hashable {
         self.expectedSHA256 = sha
         self.minMaskExpandX = minMaskExpandX
         self.minMaskExpandY = minMaskExpandY
+        self.sizeRules = sizeRules
         _ = try kotlin()
+    }
+
+    static func checkSizeRules(_ rules: [ScoreSizeRule], maxSide: Int, scoreThreshold: Float) throws(FaceMaskError) {
+        guard rules.count <= 4 else { throw .invalidConfiguration(parameter: "sizeRules") }
+        for (i, rule) in rules.enumerated() {
+            let t = rule.scoreThreshold
+            guard (4...maxSide).contains(rule.maxFaceSide), i == 0 || rule.maxFaceSide > rules[i - 1].maxFaceSide,
+                  t.isFinite, t > 0, t <= scoreThreshold, i == 0 || t >= rules[i - 1].scoreThreshold else {
+                throw .invalidConfiguration(parameter: "sizeRules")
+            }
+        }
     }
 
     func kotlin() throws(FaceMaskError) -> FaceBlurCore.DetectorProfile {
@@ -144,11 +183,23 @@ public struct DetectorProfile: Sendable, Hashable {
         case .yuNetLayout: f = FaceBlurCore.DetectionFormat.YuNetLayout()
         case let .genericDetections(g): f = try g.kotlin()
         }
+        if sizeRules.isEmpty {
+            // Without rules: the 0.1.2 initialiser, unchanged.
+            return try kotlinCall {
+                try FaceBlurCore.DetectorProfile(
+                    format: f, inputWidth: Int32(clamping: inputWidth), inputHeight: Int32(clamping: inputHeight),
+                    scoreThreshold: scoreThreshold, expectedSha256: expectedSHA256, minMaskExpandX: minMaskExpandX,
+                    minMaskExpandY: minMaskExpandY)
+            }
+        }
+        let rules = sizeRules.map {
+            FaceBlurCore.ScoreSizeRule(maxFaceSide: Int32(clamping: $0.maxFaceSide), scoreThreshold: $0.scoreThreshold)
+        }
         return try kotlinCall {
             try FaceBlurCore.DetectorProfile(
                 format: f, inputWidth: Int32(clamping: inputWidth), inputHeight: Int32(clamping: inputHeight),
                 scoreThreshold: scoreThreshold, expectedSha256: expectedSHA256, minMaskExpandX: minMaskExpandX,
-                minMaskExpandY: minMaskExpandY)
+                minMaskExpandY: minMaskExpandY, sizeRules: rules)
         }
     }
 }
