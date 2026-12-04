@@ -18,6 +18,12 @@ miss faces, and masks cover only the faces that the model finds. Check the resul
   covers the whole box. Lower the size only after checking your photos with faceblur-eval. A rectangle can have rounded
   corners; FaceBlur reduces the corner radius of a mask where needed so that the corner never cuts into the detected
   face box, and the mask never covers less than an ellipse of the same size.
+- **Optional detection settings (0.1.3), off by default.** `DetectorProfile(sizeRules:)` lets smaller faces use a lower
+  score threshold; it never raises one, and it finds more small faces and more false masks.
+  `FaceMaskerConfiguration(largeFaceTileSkip:)` **weakens protection**: when the whole-photo pass finds one large face,
+  the tile passes do not run, so smaller faces that only they would find stay unmasked; every result reports it
+  (`tilePassesSkipped`, warning `TILES_SKIPPED_LARGE_FACE`). See the
+  [score-threshold guide](https://github.com/shiSHARK/faceblur/blob/main/docs/guides/score-threshold.md).
 - **Metadata removed.** File mode builds the output JPEG from the masked pixels. It carries none of the source file's
   metadata, unless you explicitly keep a group (GPS, date and time, camera) with an allow-list; each group keeps
   personal data in the output.

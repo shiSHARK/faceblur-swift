@@ -110,8 +110,8 @@ public struct MaskingConfiguration: Sendable, Hashable {
 ///
 /// What is lost: when it triggers, only the whole-photo pass runs, so smaller faces (for example people in the
 /// background) that only the tile passes would find stay unmasked. At a 3,500 px working size and a 640 px model input
-/// the whole-photo pass needs faces of about 57 px or more (an estimate from the tile geometry: about 10.5 px in the
-/// model input x 3,500 / 640). A false large face with a high score also turns the tile passes off. Every result says
+/// the whole-photo pass finds faces of about 55 to 88 px or more, if the detector needs faces of 10 to 16 px at its
+/// input (an estimate: 10 to 16 px x 3,500 / 640); a model that needs larger faces needs more. A false large face with a high score also turns the tile passes off. Every result says
 /// when the tile passes were skipped (`tilePassesSkipped` on ``Detection``, ``MaskResult`` and ``FileResult``, and the
 /// warning `TILES_SKIPPED_LARGE_FACE`): show it to the user.
 ///
