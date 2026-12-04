@@ -42,7 +42,7 @@ final class ConfigurationTests: XCTestCase {
             XCTAssertEqual(swiftError {
                 _ = try MaskingConfiguration(shape: shape, expandX: x, expandY: y, feather: f)
             }, expected, "facade, \(shape) \(x) \(y) \(f)")
-            let unchecked = MaskingConfiguration(unchecked: .solid, shape, x, y, f, .neutralGray)
+            let unchecked = MaskingConfiguration(unchecked: .solid, shape, x, y, f, .neutralGray, 0)
             XCTAssertEqual(swiftError { _ = try unchecked.kotlin() }, expected, "library, \(shape) \(x) \(y) \(f)")
         }
     }
@@ -74,6 +74,69 @@ final class ConfigurationTests: XCTestCase {
                                         expectedSHA256: Fixture.yunetSha256, minMaskExpandX: x, minMaskExpandY: y)
             }, expected, "\(x) \(y)")
         }
+    }
+
+    /// Rounded corners (0.1.3): `cornerRadius` 0 ... 1 for both shapes, checked in Swift and again by the library.
+    func testCornerRadiusBoundsMatchTheLibrary() {
+        for shape in MaskShape.allCases {
+            let rows: [(Float, String?)] = [
+                (0, nil), (0.25, nil), (1, nil), (Float(1).nextDown, nil),
+                (Float(1).nextUp, "cornerRadius"), (-0.01, "cornerRadius"), (.nan, "cornerRadius"),
+                (.infinity, "cornerRadius"),
+            ]
+            for (c, parameter) in rows {
+                let expected = parameter.map { FaceMaskError.invalidConfiguration(parameter: $0) }
+                XCTAssertEqual(swiftError { _ = try MaskingConfiguration(shape: shape, cornerRadius: c) }, expected,
+                               "facade, \(shape) \(c)")
+                let unchecked = MaskingConfiguration(unchecked: .solid, shape, 1.6, 1.8, 0.1, .neutralGray, c)
+                XCTAssertEqual(swiftError { _ = try unchecked.kotlin() }, expected, "library, \(shape) \(c)")
+            }
+        }
+        XCTAssertEqual(MaskingConfiguration.default.cornerRadius, 0)
+    }
+
+    /// The corner radius crosses the bridge both ways: configuration, `Mask.manual`, `Mask.exact`.
+    func testCornerRadiusRoundTrip() throws {
+        let rounded = try MaskingConfiguration(shape: .rectangle, cornerRadius: 0.5)
+        let k = try rounded.kotlin()
+        XCTAssertEqual(k.cornerRadius, 0.5)
+        XCTAssertEqual(MaskingConfiguration(k), rounded)
+        XCTAssertNotEqual(rounded, try MaskingConfiguration(shape: .rectangle))
+        XCTAssertEqual(MaskingConfiguration(try MaskingConfiguration().kotlin()), MaskingConfiguration.default)
+
+        // A 120 x 140 box at the default expansion: radii 96 / 126, corner 0.5 x 96 (the cap does not bind).
+        let m = try Mask.manual(left: 80, top: 80, right: 200, bottom: 220, masking: rounded)
+        XCTAssertEqual(m.shape, .rectangle)
+        XCTAssertEqual(m.cornerRadius, 48, accuracy: 1e-4)
+        XCTAssertEqual(m.ref.value.cornerRadius, m.cornerRadius)
+        let square = try Mask.manual(left: 80, top: 80, right: 200, bottom: 220,
+                                     masking: try MaskingConfiguration(shape: .rectangle))
+        XCTAssertEqual(square.cornerRadius, 0)
+        XCTAssertNotEqual(m, square)
+        // Ignored for the ellipse.
+        let ellipse = try Mask.manual(left: 80, top: 80, right: 200, bottom: 220,
+                                      masking: try MaskingConfiguration(cornerRadius: 1))
+        XCTAssertEqual(ellipse.cornerRadius, 0)
+        // The cap at 1.2 x 1.2: the corner never enters the box (well below the shorter radius).
+        let small = try Mask.manual(left: 0, top: 0, right: 200, bottom: 200, masking: try MaskingConfiguration(
+            shape: .rectangle, expandX: 1.2, expandY: 1.2, cornerRadius: 1))
+        XCTAssertLessThan(small.cornerRadius, 0.2 * 200)
+        XCTAssertGreaterThan(small.cornerRadius, 0)
+
+        let exact = try Mask.exact(shape: .rectangle, centerX: 50, centerY: 60, radiusX: 30, radiusY: 20, cornerRadius: 20)
+        XCTAssertEqual(exact.cornerRadius, 20)
+        XCTAssertEqual(exact.origin, .manual)
+        XCTAssertEqual(try Mask.exact(shape: .rectangle, centerX: 50, centerY: 60, radiusX: 30, radiusY: 20).cornerRadius, 0)
+        XCTAssertEqual(try Mask.exact(shape: .ellipse, centerX: 50, centerY: 60, radiusX: 30, radiusY: 20,
+                                      cornerRadius: 20).cornerRadius, 0)
+        for bad: Float in [Float(20).nextUp, -0.01, .nan] {
+            XCTAssertEqual(swiftError {
+                _ = try Mask.exact(shape: .rectangle, centerX: 50, centerY: 60, radiusX: 30, radiusY: 20, cornerRadius: bad)
+            }, .invalidConfiguration(parameter: "cornerRadius"), "\(bad)")
+        }
+        // A plan keeps the corner radius.
+        let plan = try MaskPlan(width: 300, height: 300, masks: [m, exact])
+        XCTAssertEqual(plan.masks.map(\.cornerRadius), [m.cornerRadius, 20])
     }
 
     func testThreadsBoundsMatchTheLibrary() {

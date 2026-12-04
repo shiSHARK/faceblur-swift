@@ -35,16 +35,17 @@ public struct MaskColor: Sendable, Hashable {
 /// or hair visible. At 1.2 × 1.2 an `.ellipse` leaves the corners of the detected face box uncovered; a `.rectangle`
 /// covers the whole box. Lower the expansion only after checking your photos with faceblur-eval; detected faces get the
 /// larger of this and the profile's `minMaskExpandX`/`minMaskExpandY`, so those must be lowered as well. The feather
-/// grows outward only.
+/// grows outward only. A `.rectangle` can have rounded corners (`cornerRadius`, since 0.1.3).
 public struct MaskingConfiguration: Sendable, Hashable {
     public static let `default` = MaskingConfiguration(
-        unchecked: .gradientOval, .ellipse, defaultExpandX, defaultExpandY, 0.10, .neutralGray)
+        unchecked: .gradientOval, .ellipse, defaultExpandX, defaultExpandY, 0.10, .neutralGray, 0)
     static let defaultExpandX: Float = 1.6
     static let defaultExpandY: Float = 1.8
     /// The smallest expansion (0.1.3), both shapes and the profile minimum.
     static let minExpand: Float = 1.2
     static let maxExpand: Float = 3.0
     static let maxFeather: Float = 0.5
+    static let maxCornerRadius: Float = 1
 
     public let style: MaskStyle
     public let shape: MaskShape
@@ -55,32 +56,39 @@ public struct MaskingConfiguration: Sendable, Hashable {
     /// Default 0.10; range 0 ... 0.5 (outward only).
     public let feather: Float
     public let color: MaskColor
+    /// Rounds the corners of `.rectangle` masks: the corner radius as a fraction of the mask's shorter half-side,
+    /// default 0 (square corners); range 0 ... 1. The library reduces the radius of a mask where needed so that the
+    /// corner never cuts into the detected face box; the mask never covers less than `.ellipse` with the same expansion.
+    /// Ignored for `.ellipse` (kept as given, drawn as 0). Since 0.1.3.
+    public let cornerRadius: Float
 
     /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)`` for a value outside its range.
     public init(style: MaskStyle = .gradientOval, shape: MaskShape = .ellipse,
                 expandX: Float = 1.6, expandY: Float = 1.8, feather: Float = 0.10,
-                color: MaskColor = .neutralGray) throws(FaceMaskError) {
+                color: MaskColor = .neutralGray, cornerRadius: Float = 0) throws(FaceMaskError) {
         try Check.range("expandX", expandX, Self.minExpand, Self.maxExpand)
         try Check.range("expandY", expandY, Self.minExpand, Self.maxExpand)
         try Check.range("feather", feather, 0, Self.maxFeather)
-        self.init(unchecked: style, shape, expandX, expandY, feather, color)
+        try Check.range("cornerRadius", cornerRadius, 0, Self.maxCornerRadius)
+        self.init(unchecked: style, shape, expandX, expandY, feather, color, cornerRadius)
         _ = try kotlin()
     }
 
     init(unchecked style: MaskStyle, _ shape: MaskShape, _ expandX: Float, _ expandY: Float, _ feather: Float,
-         _ color: MaskColor) {
+         _ color: MaskColor, _ cornerRadius: Float) {
         self.style = style
         self.shape = shape
         self.expandX = expandX
         self.expandY = expandY
         self.feather = feather
         self.color = color
+        self.cornerRadius = cornerRadius
     }
 
     func kotlin() throws(FaceMaskError) -> MaskingConfig {
         try kotlinCall {
             try MaskingConfig(style: style.kotlin, shape: shape.kotlin, expandX: expandX, expandY: expandY,
-                              feather: feather, color: color.argb)
+                              feather: feather, color: color.argb, cornerRadius: cornerRadius)
         }
     }
 
@@ -88,7 +96,8 @@ public struct MaskingConfiguration: Sendable, Hashable {
         let argb = UInt32(bitPattern: k.color)
         self.init(unchecked: MaskStyle(k.style), MaskShape(k.shape), k.expandX, k.expandY, k.feather,
                   MaskColor(red: UInt8(truncatingIfNeeded: argb >> 16), green: UInt8(truncatingIfNeeded: argb >> 8),
-                            blue: UInt8(truncatingIfNeeded: argb)))
+                            blue: UInt8(truncatingIfNeeded: argb)),
+                  k.cornerRadius)
     }
 }
 

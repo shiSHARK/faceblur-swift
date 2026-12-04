@@ -25,6 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   masks, and lowering the lowest threshold never removes or shrinks a mask; changing a higher threshold while a rule
   keeps a lower one can move masks (see the score-threshold guide of the faceblur repository). Invalid rules throw
   `invalidConfiguration(parameter: "sizeRules")`. Needs the `FaceBlurCore` framework of the same version.
+- Rounded corners for `.rectangle` masks: `MaskingConfiguration(..., cornerRadius:)`, 0 to 1 of the mask's shorter
+  half-side, default 0 (square corners). FaceBlur reduces the radius of a mask where needed so that the corner never
+  cuts into the detected face box; the mask never covers less than an `.ellipse` with the same expansion.
+  `Mask.cornerRadius` holds the radius in pixels, and `Mask.exact(..., cornerRadius:)` takes one as given. Ignored for
+  `.ellipse`; with 0 every mask is the same as before.
 
 ### Changed
 

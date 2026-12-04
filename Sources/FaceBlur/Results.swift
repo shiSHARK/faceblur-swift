@@ -29,6 +29,9 @@ public struct FaceBox: Sendable, Hashable {
 public struct Mask: Sendable, Hashable {
     public let shape: MaskShape, centerX: Float, centerY: Float, radiusX: Float, radiusY: Float
     public let origin: MaskOrigin
+    /// The corner radius of a `.rectangle` in pixels: 0 (square corners; always 0 for `.ellipse`) to
+    /// min(`radiusX`, `radiusY`). Since 0.1.3.
+    public let cornerRadius: Float
     let ref: KotlinRef<FaceBlurCore.Mask>
 
     init(_ k: FaceBlurCore.Mask) {
@@ -38,6 +41,7 @@ public struct Mask: Sendable, Hashable {
         radiusX = k.radiusX
         radiusY = k.radiusY
         origin = k.origin == .manual ? .manual : .detected
+        cornerRadius = k.cornerRadius
         ref = KotlinRef(k)
     }
 
@@ -62,6 +66,16 @@ public struct Mask: Sendable, Hashable {
         Mask(try kotlinCall {
             try FaceBlurCore.Mask.companion.exact(shape: shape.kotlin, centerX: centerX, centerY: centerY,
                                                   radiusX: radiusX, radiusY: radiusY)
+        })
+    }
+
+    /// A mask with exactly this geometry and a corner radius in pixels, 0 ... min(`radiusX`, `radiusY`), used as given
+    /// (no reduction). For `.ellipse` the corner radius is checked and then ignored. Since 0.1.3.
+    public static func exact(shape: MaskShape, centerX: Float, centerY: Float, radiusX: Float, radiusY: Float,
+                             cornerRadius: Float) throws(FaceMaskError) -> Mask {
+        Mask(try kotlinCall {
+            try FaceBlurCore.Mask.companion.exact(shape: shape.kotlin, centerX: centerX, centerY: centerY,
+                                                  radiusX: radiusX, radiusY: radiusY, cornerRadius: cornerRadius)
         })
     }
 }
