@@ -26,7 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   still get the larger of the profile minimum and the masking value, so a smaller mask needs both lowered. Below the
   default a mask can leave forehead, chin, ears or hair visible. At 1.2 × 1.2 an `.ellipse` leaves the corners of the
   detected face box uncovered; a `.rectangle` covers the whole box. Lower the expansion only after checking your photos
-  with faceblur-eval. Every configuration that was valid before gives the same masks as before.
+  with faceblur-eval. Every configuration that was valid before gives the same masks as before, except the next item.
+- `Detection.toMaskPlan(masking:)` now applies the profile minimum too: the expansion per axis is the larger of the
+  masking passed and `DetectorProfile` `minMaskExpandX`/`minMaskExpandY`, as for every other mask of a detected face.
+  Before, the masking was used as passed, so a masking below the profile minimum now gets the larger mask of that
+  minimum.
 
 ## [0.1.2] - 2026-11-24
 
