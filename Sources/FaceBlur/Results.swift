@@ -225,10 +225,12 @@ public struct Detection: Sendable, Hashable {
 
     /// The plan with one mask per face, drawn with `masking`, part masks included. As for every mask of a detected
     /// face, the expansion per axis is the larger of `masking`'s and the model profile's `minMaskExpandX` /
-    /// `minMaskExpandY`; style, shape, feather and colour come from `masking`. Changed in 0.1.3: before, `masking` was
-    /// used as it was, so a masking below the profile minimum now gets the larger mask of that minimum. A masking
-    /// below the default 1.6 × 1.8 on an axis can add part masks, so the plan can exceed 65,536 masks
-    /// (`invalidConfiguration` for `masks`).
+    /// `minMaskExpandY`; style, shape, feather, colour and corner radius come from `masking`. Changed in 0.1.3: before,
+    /// `masking` was used as it was, so a masking below the profile minimum now gets the larger mask of that minimum.
+    /// A masking below the default 1.6 × 1.8 on an axis can add part masks. A `.rectangle` masking with rounded corners
+    /// (`cornerRadius` > 0) can add part masks too, at any expansion: earlier states whose masks are not proven to lie
+    /// inside the face's mask once the corners are rounded. Either way the plan can exceed the limit of 65,536 masks
+    /// that the detection's own plan keeps, and is then refused (`invalidConfiguration` for `masks`).
     public func toMaskPlan(masking: MaskingConfiguration) throws(FaceMaskError) -> MaskPlan {
         let m = try masking.kotlin()
         return MaskPlan(try kotlinCall { try ref.value.toMaskPlan(masking: m) })

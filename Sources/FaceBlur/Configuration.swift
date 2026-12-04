@@ -59,7 +59,7 @@ public struct MaskingConfiguration: Sendable, Hashable {
     /// Rounds the corners of `.rectangle` masks: the corner radius as a fraction of the mask's shorter half-side,
     /// default 0 (square corners); range 0 ... 1. The library reduces the radius of a mask where needed so that the
     /// corner never cuts into the detected face box; the mask never covers less than `.ellipse` with the same expansion.
-    /// Ignored for `.ellipse` (kept as given, drawn as 0). Since 0.1.3.
+    /// Ignored for `.ellipse` (kept as given, drawn as 0). A given -0 is stored as 0. Since 0.1.3.
     public let cornerRadius: Float
 
     /// - Throws: ``FaceMaskError/invalidConfiguration(parameter:)`` for a value outside its range.
@@ -82,7 +82,8 @@ public struct MaskingConfiguration: Sendable, Hashable {
         self.expandY = expandY
         self.feather = feather
         self.color = color
-        self.cornerRadius = cornerRadius
+        // -0 is stored as 0, as in the library.
+        self.cornerRadius = cornerRadius == 0 ? 0 : cornerRadius
     }
 
     func kotlin() throws(FaceMaskError) -> MaskingConfig {

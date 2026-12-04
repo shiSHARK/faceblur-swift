@@ -80,7 +80,7 @@ final class ConfigurationTests: XCTestCase {
     func testCornerRadiusBoundsMatchTheLibrary() {
         for shape in MaskShape.allCases {
             let rows: [(Float, String?)] = [
-                (0, nil), (0.25, nil), (1, nil), (Float(1).nextDown, nil),
+                (0, nil), (-0.0, nil), (0.25, nil), (1, nil), (Float(1).nextDown, nil),
                 (Float(1).nextUp, "cornerRadius"), (-0.01, "cornerRadius"), (.nan, "cornerRadius"),
                 (.infinity, "cornerRadius"),
             ]
@@ -93,6 +93,23 @@ final class ConfigurationTests: XCTestCase {
             }
         }
         XCTAssertEqual(MaskingConfiguration.default.cornerRadius, 0)
+    }
+
+    /// A corner radius of -0 is accepted and stored as +0 in the facade and in the library (equal and same hash as 0).
+    func testCornerRadiusMinusZeroIsStoredAsZero() throws {
+        for shape in MaskShape.allCases {
+            let minus = try MaskingConfiguration(shape: shape, cornerRadius: -0.0)
+            let zero = try MaskingConfiguration(shape: shape)
+            XCTAssertEqual(minus.cornerRadius.sign, .plus, "facade, \(shape)")
+            XCTAssertEqual(minus.cornerRadius.bitPattern, Float(0).bitPattern, "facade, \(shape)")
+            XCTAssertEqual(minus, zero)
+            XCTAssertEqual(minus.hashValue, zero.hashValue)
+            let k = try minus.kotlin()
+            XCTAssertEqual(k.cornerRadius.bitPattern, Float(0).bitPattern, "library, \(shape)")
+            XCTAssertEqual(MaskingConfiguration(k), zero)
+            let unchecked = MaskingConfiguration(unchecked: .solid, shape, 1.6, 1.8, 0.1, .neutralGray, -0.0)
+            XCTAssertEqual(unchecked.cornerRadius.bitPattern, Float(0).bitPattern, "unchecked, \(shape)")
+        }
     }
 
     /// The corner radius crosses the bridge both ways: configuration, `Mask.manual`, `Mask.exact`.
