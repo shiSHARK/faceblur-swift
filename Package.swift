@@ -22,8 +22,8 @@ let faceBlurCore: Target =
     ? .binaryTarget(name: "FaceBlurCore", path: "Binaries/FaceBlurCore.xcframework")
     : .binaryTarget(
         name: "FaceBlurCore",
-        url: "https://github.com/shiSHARK/faceblur-swift/releases/download/0.1.2/FaceBlurCore.xcframework.zip",
-        checksum: "a8f6b392654389ad977f1a68f9c7a639071980410d19e1c25317e16c951e12aa"
+        url: "https://github.com/shiSHARK/faceblur-swift/releases/download/0.1.3/FaceBlurCore.xcframework.zip",
+        checksum: "5c9f5169819e0d12288cade2c154e14b03cee2c887927541c92f9521669392c8"
     )
 
 let package = Package(
